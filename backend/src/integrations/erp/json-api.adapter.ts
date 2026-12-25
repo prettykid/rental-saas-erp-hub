@@ -5,7 +5,7 @@ type Obj = Record<string, unknown>;
 
 const LIST_KEY = { product: 'items', transaction: 'orders' } as const;
 const ID_KEY = { product: 'itemCode', transaction: 'orderNo' } as const;
-const ISO_WITH_ZONE = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const ISO_WITH_ZONE = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
 function object(value: unknown, name: string): Obj {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -44,7 +44,7 @@ export class JsonApiAdapter implements ErpAdapter {
       const parsed = new Date(updatedAt);
       const realDate = date !== undefined && new Date(`${date}T00:00:00Z`).toJSON()?.startsWith(date);
       if (!realDate || Number.isNaN(parsed.getTime())) {
-        throw new IngestError('INVALID_FORMAT', 'updatedAt はタイムゾーン付きのISO 8601で指定してください');
+        throw new IngestError('INVALID_FORMAT', 'updatedAt はタイムゾーン付きのISO 8601（秒の小数は3桁まで）で指定してください');
       }
       // PostgreSQL は文字列に NUL を保存できないため、受信の時点で断る
       if (JSON.stringify(raw).includes('\\u0000')) {

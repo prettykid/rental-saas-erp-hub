@@ -43,7 +43,7 @@ export type MappingKind = keyof typeof STANDARD_CODES;
 /** 取り込めない理由。担当者に表示するため、文言は日本語にする。 */
 export class IngestError extends Error {
   constructor(
-    readonly code: 'INVALID_FORMAT' | 'INVALID_VALUE' | 'UNKNOWN_CODE' | 'PRODUCT_NOT_FOUND',
+    readonly code: 'INVALID_FORMAT' | 'INVALID_VALUE' | 'UNKNOWN_CODE' | 'PRODUCT_NOT_FOUND' | 'CONFLICT',
     message: string,
   ) {
     super(message);

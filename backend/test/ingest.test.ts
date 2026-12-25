@@ -94,7 +94,7 @@ test('不正な値は失敗にする', async () => {
 
 test('識別項目が読めない件がある場合は、全体を受け付けない', async () => {
   const [first, second] = load('products').items;
-  for (const broken of [{ ...second, itemCode: undefined }, { ...second, updatedAt: '2026-02-30T10:00:00+09:00' }, null]) {
+  for (const broken of [{ ...second, itemCode: undefined }, { ...second, updatedAt: '2026-02-30T10:00:00+09:00' }, { ...second, updatedAt: '2026-12-01T10:00:00.000001Z' }, null]) {
     assert.equal((await send('products', { items: [first, broken] })).status, 400);
   }
   assert.equal(await prisma.inboundBatch.count(), 0);
@@ -103,4 +103,115 @@ test('識別項目が読めない件がある場合は、全体を受け付け�
 test('APIキーが違う場合は受け付けない', async () => {
   assert.equal((await send('products', load('products'), 'wrong')).status, 401);
   assert.equal(await prisma.inboundBatch.count(), 0);
+});
+
+async function api(method: string, path: string, body?: unknown) {
+  const response = await fetch(`${url}/api/${path}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, body: (await response.json()) as any };
+}
+
+async function ingest(path: 'products' | 'transactions', body: unknown) {
+  assert.equal((await send(path, body)).status, 202);
+  await inbound.processPending();
+}
+
+const latest = () => prisma.inboundRecord.findFirstOrThrow({ orderBy: { id: 'desc' } });
+const at = (day: string) => `2026-12-${day}T09:00:00+09:00`;
+
+test('同じデータを2回送っても、件数は増えない', async () => {
+  await ingest('products', load('products'));
+  await ingest('transactions', load('transactions'));
+  await ingest('products', load('products'));
+  const orders = load('transactions');
+  orders.orders[0].lines.reverse(); // 明細の並び順だけを変える
+  await ingest('transactions', orders);
+
+  assert.equal(await prisma.product.count(), 3);
+  assert.equal(await prisma.transaction.count(), 2);
+  assert.equal(await prisma.transactionLine.count(), 3);
+  assert.equal(await prisma.inboundRecord.count({ where: { status: 'skipped' } }), 5);
+});
+
+test('古い版は、後から届いても値を戻さない', async () => {
+  const [product] = load('products').items;
+  await ingest('products', { items: [{ ...product, dailyRate: 9000, updatedAt: at('10') }] });
+  await ingest('products', { items: [{ ...product, dailyRate: 100, updatedAt: at('05') }] });
+
+  assert.equal((await prisma.product.findFirstOrThrow()).dailyRate, 9000);
+  assert.equal((await latest()).status, 'skipped');
+});
+
+test('更新日時が同じで内容が違う場合は、失敗にする', async () => {
+  const [product] = load('products').items;
+  await ingest('products', { items: [product] });
+  await ingest('products', { items: [{ ...product, dailyRate: 1 }] });
+
+  assert.equal((await latest()).errorCode, 'CONFLICT');
+  assert.equal((await prisma.product.findFirstOrThrow()).dailyRate, product.dailyRate);
+});
+
+test('新しい版の取引は、明細をすべて置き換える', async () => {
+  await ingest('products', load('products'));
+  const [order] = load('transactions').orders;
+  await ingest('transactions', { orders: [order] });
+  await ingest('transactions', { orders: [{ ...order, updatedAt: at('10'), lines: [order.lines[1]] }] });
+
+  const lines = await prisma.transactionLine.findMany();
+  assert.deepEqual(lines.map((l) => l.lineNo), [2]);
+});
+
+test('対応を追加して再処理すると、失敗した件を反映できる', async () => {
+  const [product] = load('products').items;
+  await ingest('products', { items: [{ ...product, categoryCode: 'C99' }] });
+  const failed = await api('GET', 'imports?status=failed');
+  assert.equal(failed.body.counts.failed, 1);
+
+  const mapping = { kind: 'category', sourceCode: 'C99', standardCode: 'power' };
+  assert.equal((await api('POST', 'mappings', mapping)).status, 201);
+  const reprocessed = await api('POST', 'imports/reprocess', { ids: [failed.body.records[0].id] });
+  assert.deepEqual(reprocessed.body, { accepted: 1 });
+  await inbound.processPending();
+
+  assert.equal((await latest()).status, 'applied');
+  assert.equal(await prisma.product.count(), 1);
+});
+
+test('取引と商品をまとめて再処理しても、商品から反映される', async () => {
+  const [product] = load('products').items;
+  const [order] = load('transactions').orders;
+  const single = { ...order, lines: [order.lines[0]] };
+  await ingest('transactions', { orders: [single] });
+  await ingest('products', { items: [{ ...product, categoryCode: 'C99' }] });
+  const ids = (await prisma.inboundRecord.findMany()).map((r) => r.id);
+  await api('POST', 'mappings', { kind: 'category', sourceCode: 'C99', standardCode: 'power' });
+  await api('POST', 'imports/reprocess', { ids });
+  await inbound.processPending();
+
+  assert.equal(await prisma.transaction.count(), 1);
+  assert.equal(await prisma.inboundRecord.count({ where: { status: 'applied' } }), 2);
+});
+
+test('新しい版が反映されると、古い版の失敗は解決済みになる', async () => {
+  const [product] = load('products').items;
+  await ingest('products', { items: [{ ...product, categoryCode: 'ZZ' }] });
+  await ingest('products', { items: [{ ...product, updatedAt: at('10') }] });
+
+  const { body } = await api('GET', 'imports');
+  assert.equal(body.counts.failed, 0);
+  assert.equal(body.records.length, 1);
+  const old = await prisma.inboundRecord.findFirstOrThrow({ where: { status: 'failed' } });
+  assert.notEqual(old.resolvedAt, null);
+  assert.deepEqual((await api('POST', 'imports/reprocess', { ids: [old.id] })).body, { accepted: 0 });
+});
+
+test('対応表は、不正な値と登録済みのコードを受け付けない', async () => {
+  const valid = { kind: 'unit', sourceCode: 'EA', standardCode: 'set' };
+  assert.equal((await api('POST', 'mappings', valid)).status, 409);
+  assert.equal((await api('POST', 'mappings', { ...valid, sourceCode: 'X', standardCode: 'power' })).status, 400);
+  assert.equal((await api('POST', 'mappings', { ...valid, kind: 'toString' })).status, 400);
+  assert.equal((await api('POST', 'imports/reprocess', { ids: ['1'] })).status, 400);
 });

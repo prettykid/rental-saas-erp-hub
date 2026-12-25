@@ -7,6 +7,7 @@ import {
   IngestError,
   STANDARD_CODES,
   type CanonicalProduct,
+  type CanonicalRecord,
   type CanonicalTransaction,
   type MappingKind,
   type RecordType,
@@ -14,6 +15,13 @@ import {
 import { validate } from './validate.js';
 
 type Tx = Prisma.TransactionClient;
+
+// 明細の並び順の違いは、内容の違いにしない
+function hash(record: CanonicalRecord): string {
+  const normalized =
+    record.type === 'transaction' ? { ...record, lines: [...record.lines].sort((a, b) => a.lineNo - b.lineNo) } : record;
+  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+}
 
 @Injectable()
 export class InboundService {
@@ -43,11 +51,14 @@ export class InboundService {
     return { batchId: batch.id, accepted: envelopes.length };
   }
 
-  /** 未処理の受信データを、届いた順に1件ずつ処理する。処理した件数を返す。 */
+  /** 未処理の受信データを1件ずつ処理する。取引が参照できるよう商品を先に、同じ種類は届いた順にする。 */
   async processPending(): Promise<number> {
     let count = 0;
     for (;;) {
-      const next = await this.prisma.inboundRecord.findFirst({ where: { status: 'received' }, orderBy: { id: 'asc' } });
+      const next = await this.prisma.inboundRecord.findFirst({
+        where: { status: 'received' },
+        orderBy: [{ type: 'asc' }, { id: 'asc' }],
+      });
       if (!next) return count;
       await this.process(next.id);
       count++;
@@ -57,16 +68,40 @@ export class InboundService {
   private async process(id: number) {
     const record = await this.prisma.inboundRecord.findUniqueOrThrow({ where: { id } });
     try {
-      const canonical = this.adapter.toCanonical(record.type as RecordType, record.raw);
+      const type = record.type as RecordType;
+      const current = await this.appliedVersion(type, record.externalId);
+      // 反映済みより古いデータは、中身に問題があっても使わないため先に判定する
+      if (current && record.sourceUpdatedAt < current.sourceUpdatedAt) {
+        await this.skip(id);
+        return;
+      }
+      const canonical = this.adapter.toCanonical(type, record.raw);
       validate(canonical);
-      const contentHash = createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+      const contentHash = hash(canonical);
+      if (current && record.sourceUpdatedAt.getTime() === current.sourceUpdatedAt.getTime()) {
+        const applied = await this.prisma.inboundRecord.findUnique({ where: { id: current.recordId } });
+        if (applied?.contentHash === contentHash) {
+          await this.skip(id, contentHash);
+          return;
+        }
+        throw new IngestError('CONFLICT', '反映済みのデータと更新日時が同じで、内容が違います');
+      }
       // 反映と状態の更新は、同じトランザクションで行う
       await this.prisma.$transaction(async (tx) => {
         if (canonical.type === 'product') await this.applyProduct(tx, canonical, record);
         else await this.applyTransaction(tx, canonical, record);
-        await tx.inboundRecord.update({
-          where: { id },
-          data: { status: 'applied', contentHash, processedAt: new Date() },
+        const processedAt = new Date();
+        await tx.inboundRecord.update({ where: { id }, data: { status: 'applied', contentHash, processedAt } });
+        // 新しい版が反映されたので、古い版の失敗は対応が不要になる
+        await tx.inboundRecord.updateMany({
+          where: {
+            type,
+            externalId: record.externalId,
+            status: 'failed',
+            resolvedAt: null,
+            sourceUpdatedAt: { lt: record.sourceUpdatedAt },
+          },
+          data: { resolvedAt: processedAt },
         });
       });
     } catch (error) {
@@ -82,6 +117,18 @@ export class InboundService {
         },
       });
     }
+  }
+
+  private appliedVersion(type: RecordType, externalId: string) {
+    const query = { where: { externalId }, select: { sourceUpdatedAt: true, recordId: true } } as const;
+    return type === 'product' ? this.prisma.product.findUnique(query) : this.prisma.transaction.findUnique(query);
+  }
+
+  private async skip(id: number, contentHash?: string) {
+    await this.prisma.inboundRecord.update({
+      where: { id },
+      data: { status: 'skipped', contentHash, processedAt: new Date() },
+    });
   }
 
   private async standardCode(tx: Tx, kind: MappingKind, sourceCode: string): Promise<string> {
