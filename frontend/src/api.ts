@@ -6,15 +6,17 @@ export const storeUserId = (id: number) => localStorage.setItem(USER_KEY, String
 
 export async function request<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   const userId = storedUserId()
+  const form = options.body instanceof FormData
   let response: Response
   try {
     response = await fetch(`/api/${path}`, {
       method: options.method ?? 'GET',
       headers: {
-        ...(options.body !== undefined && { 'content-type': 'application/json' }),
+        // FormData の content-type は、ブラウザーが境界つきで設定する
+        ...(options.body !== undefined && !form && { 'content-type': 'application/json' }),
         ...(userId && { 'x-demo-user': String(userId) }),
       },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : form ? (options.body as FormData) : JSON.stringify(options.body),
     })
   } catch {
     throw new ApiError('サーバーに接続できません')

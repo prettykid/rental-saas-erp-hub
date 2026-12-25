@@ -1,11 +1,13 @@
 import { Global, Module } from '@nestjs/common';
 import { ERP_ADAPTER, type ErpAdapter } from '../../core/erp-adapter.js';
 import { TENANT_CONFIG, type TenantConfig } from '../../tenants/config.js';
+import { CsvFileAdapter } from './csv-file.adapter.js';
 import { JsonApiAdapter } from './json-api.adapter.js';
 
 // 使える方式はここに追加する
 const ADAPTERS: Record<string, () => ErpAdapter> = {
   'json-api': () => new JsonApiAdapter(),
+  'csv-file': () => new CsvFileAdapter(),
 };
 
 @Global()

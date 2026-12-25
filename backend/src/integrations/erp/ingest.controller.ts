@@ -4,7 +4,6 @@ import {
   Controller,
   HttpCode,
   Inject,
-  NotFoundException,
   Post,
   Req,
   UseGuards,
@@ -15,9 +14,10 @@ import { ApiKeyGuard } from '../../auth/api-key.guard.js';
 import { ERP_ADAPTER, type Envelope, type ErpAdapter } from '../../core/erp-adapter.js';
 import { InboundService } from '../../core/inbound.service.js';
 import { IngestError, type RecordType } from '../../core/model.js';
+import { providerGuard } from './provider.guard.js';
 
 @Controller('api/ingest')
-@UseGuards(ApiKeyGuard)
+@UseGuards(providerGuard('json-api'), ApiKeyGuard)
 export class IngestController {
   constructor(
     @Inject(ERP_ADAPTER) private readonly adapter: ErpAdapter,
@@ -37,7 +37,6 @@ export class IngestController {
   }
 
   private receive(type: RecordType, body: unknown, request: RawBodyRequest<Request>) {
-    if (this.adapter.provider !== 'json-api') throw new NotFoundException();
     let envelopes: Envelope[];
     try {
       envelopes = this.adapter.split(type, body);

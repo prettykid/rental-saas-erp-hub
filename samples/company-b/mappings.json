@@ -1,0 +1,11 @@
+[
+  { "kind": "category", "sourceCode": "DG", "standardCode": "power" },
+  { "kind": "category", "sourceCode": "AW", "standardCode": "lifting" },
+  { "kind": "category", "sourceCode": "SV", "standardCode": "measurement" },
+  { "kind": "unit", "sourceCode": "1", "standardCode": "piece" },
+  { "kind": "unit", "sourceCode": "2", "standardCode": "set" },
+  { "kind": "status", "sourceCode": "A", "standardCode": "ordered" },
+  { "kind": "status", "sourceCode": "B", "standardCode": "shipped" },
+  { "kind": "status", "sourceCode": "C", "standardCode": "returned" },
+  { "kind": "status", "sourceCode": "X", "standardCode": "canceled" }
+]

@@ -68,3 +68,7 @@ test('不正な設定では起動できない', () => {
     assert.throws(() => parseTenantConfig(defaults(), { ...tenant(), ...override }), /テナント設定が正しくありません/);
   }
 });
+
+test('company-a では、CSVの受信口がない', async () => {
+  assert.equal((await call('POST', 'imports/csv', viewer)).status, 404);
+});

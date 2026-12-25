@@ -14,6 +14,7 @@ services:
       retries: 30
 
   api-a:
+    image: rental-saas-erp-hub-api
     build: ./backend
     environment:
       DATABASE_URL: postgresql://erp:erp_local@db-a:5432/erp
@@ -23,10 +24,10 @@ services:
       SEED_USERS: /config/users.json
       ERP_API_KEY: local-demo-key
     volumes:
+      - ./tenants/default.json:/config/default.json:ro
       - ./tenants/company-a.json:/config/tenant.json:ro
       - ./samples/company-a/mappings.json:/config/mappings.json:ro
       - ./samples/company-a/users.json:/config/users.json:ro
-      - ./tenants/default.json:/config/default.json:ro
     depends_on:
       db-a: { condition: service_healthy }
     healthcheck:
@@ -35,6 +36,7 @@ services:
       retries: 30
 
   web-a:
+    image: rental-saas-erp-hub-web
     build: ./frontend
     environment:
       API_UPSTREAM: api-a:3000
@@ -42,23 +44,66 @@ services:
     depends_on:
       api-a: { condition: service_healthy }
 
+  db-b:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: erp_local
+      POSTGRES_DB: erp
+    ports: ["127.0.0.1:15433:5432"]
+    volumes: ["db-b:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "erp", "-d", "erp"]
+      interval: 2s
+      retries: 30
+
+  api-b:
+    image: rental-saas-erp-hub-api
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgresql://erp:erp_local@db-b:5432/erp
+      TENANT_DEFAULTS: /config/default.json
+      TENANT_CONFIG: /config/tenant.json
+      SEED_MAPPINGS: /config/mappings.json
+      SEED_USERS: /config/users.json
+    volumes:
+      - ./tenants/default.json:/config/default.json:ro
+      - ./tenants/company-b.json:/config/tenant.json:ro
+      - ./samples/company-b/mappings.json:/config/mappings.json:ro
+      - ./samples/company-b/users.json:/config/users.json:ro
+    depends_on:
+      db-b: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      retries: 30
+
+  web-b:
+    image: rental-saas-erp-hub-web
+    pull_policy: never
+    environment:
+      API_UPSTREAM: api-b:3000
+    ports: ["127.0.0.1:3101:80"]
+    depends_on:
+      api-b: { condition: service_healthy }
+
   test:
     build: ./backend
     profiles: ["test"]
     command: npm test
     environment:
       DATABASE_URL: postgresql://erp:erp_local@db-a:5432/erp_test
-      TENANT_DEFAULTS: /config/default.json
-      TENANT_CONFIG: /config/tenant.json
+      TENANT_DEFAULTS: /tenants/default.json
+      TENANT_CONFIG: /tenants/company-a.json
       SAMPLES_DIR: /samples
       ERP_API_KEY: test-key
       WORKER_DISABLED: "true"
     volumes:
-      - ./tenants/company-a.json:/config/tenant.json:ro
+      - ./tenants:/tenants:ro
       - ./samples:/samples:ro
-      - ./tenants/default.json:/config/default.json:ro
     depends_on:
       db-a: { condition: service_healthy }
 
 volumes:
   db-a:
+  db-b:

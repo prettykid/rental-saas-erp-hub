@@ -1,0 +1,12 @@
+{
+  "tenantId": "company-b",
+  "displayName": "B社（架空）",
+  "erp": { "provider": "csv-file" },
+  "menu": ["transactions", "products", "imports", "mappings"],
+  "statusLabels": { "ordered": "受付", "shipped": "貸出中", "returned": "返却完了", "canceled": "キャンセル" },
+  "features": { "showAmount": false },
+  "roles": {
+    "staff": ["data:read", "import:upload"],
+    "manager": ["data:read", "import:upload", "record:reprocess", "mapping:edit"]
+  }
+}

@@ -40,6 +40,33 @@ function show(next?: Status) {
   return reload()
 }
 
+const uploadType = ref<'product' | 'transaction'>('product')
+const file = ref<File>()
+const fileInput = ref<HTMLInputElement>()
+const uploading = ref(false)
+const message = ref('')
+
+async function upload() {
+  if (!file.value) return
+  uploading.value = true
+  message.value = ''
+  const form = new FormData()
+  form.append('type', uploadType.value)
+  form.append('file', file.value)
+  try {
+    const { accepted } = await request<{ accepted: number }>('imports/csv', { method: 'POST', body: form })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await show()
+    message.value = `${accepted}件を受け付けました。結果は下の一覧で確認できます。`
+    file.value = undefined
+    if (fileInput.value) fileInput.value.value = ''
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    uploading.value = false
+  }
+}
+
 async function reprocess() {
   busy.value = true
   try {
@@ -62,6 +89,16 @@ async function reprocess() {
       <UButton v-if="canReprocess" :disabled="!selected.length" :loading="busy" icon="i-lucide-rotate-ccw" :label="`再処理（${selected.length}件）`" @click="reprocess" />
       <UButton variant="outline" color="neutral" icon="i-lucide-refresh-cw" label="更新" @click="reload" />
     </template>
+    <form v-if="session.can('import:upload')" class="card flex flex-wrap items-end gap-3 p-5" @submit.prevent="upload">
+      <UFormField label="データの種類">
+        <USelect v-model="uploadType" :items="Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))" class="w-32" />
+      </UFormField>
+      <UFormField label="CSVファイル（Shift_JIS）">
+        <input ref="fileInput" type="file" accept=".csv,text/csv" class="text-sm" @change="file = ($event.target as HTMLInputElement).files?.[0]" />
+      </UFormField>
+      <UButton type="submit" icon="i-lucide-upload" label="取り込む" :loading="uploading" :disabled="!file" />
+      <p v-if="message" role="status" class="w-full text-sm text-success">{{ message }}</p>
+    </form>
     <div class="flex flex-wrap gap-2">
       <UButton :variant="status ? 'outline' : 'solid'" color="neutral" label="すべて" @click="show()" />
       <UButton

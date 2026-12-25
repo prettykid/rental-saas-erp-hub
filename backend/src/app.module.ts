@@ -6,6 +6,7 @@ import { ProductsController } from './core/products.controller.js';
 import { TransactionsController } from './core/transactions.controller.js';
 import { Worker } from './core/worker.js';
 import { HealthController } from './health.controller.js';
+import { CsvController } from './integrations/erp/csv.controller.js';
 import { ErpModule } from './integrations/erp/erp.module.js';
 import { IngestController } from './integrations/erp/ingest.controller.js';
 import { PrismaService } from './prisma.service.js';
@@ -21,6 +22,7 @@ class PrismaModule {}
   controllers: [
     HealthController,
     IngestController,
+    CsvController,
     ImportsController,
     MappingsController,
     ProductsController,

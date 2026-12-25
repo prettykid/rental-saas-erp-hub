@@ -33,10 +33,11 @@ export class InboundService {
   ) {}
 
   /** 原本と全件を1回の書き込みで保存する。途中で失敗した場合は何も残らない。 */
-  async receive(source: string, rawBody: string, type: RecordType, envelopes: Envelope[]) {
+  async receive(source: string, rawBody: string, type: RecordType, envelopes: Envelope[], fileName?: string) {
     const batch = await this.prisma.inboundBatch.create({
       data: {
         source,
+        fileName,
         rawBody,
         records: {
           create: envelopes.map((e) => ({

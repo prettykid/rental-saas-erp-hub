@@ -12,7 +12,7 @@ const label = z.string().min(1).max(50);
 const schema = z.strictObject({
   tenantId: z.string().min(1),
   displayName: label,
-  erp: z.strictObject({ provider: z.enum(['json-api']) }),
+  erp: z.strictObject({ provider: z.enum(['json-api', 'csv-file']) }),
   menu: z.array(z.enum(['products', 'transactions', 'imports', 'mappings'])).min(1),
   statusLabels: z.strictObject({ ordered: label, shipped: label, returned: label, canceled: label }),
   features: z.strictObject({ showAmount: z.boolean() }),
