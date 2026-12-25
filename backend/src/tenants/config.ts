@@ -12,6 +12,8 @@ const label = z.string().min(1).max(50);
 const schema = z.strictObject({
   tenantId: z.string().min(1),
   displayName: label,
+  // 成功（緑）と失敗（赤）の表示と紛らわしい色は選べないようにする
+  primaryColor: z.enum(['indigo', 'orange', 'sky', 'violet']),
   erp: z.strictObject({ provider: z.enum(['json-api', 'csv-file']) }),
   menu: z.array(z.enum(['products', 'transactions', 'imports', 'mappings'])).min(1),
   statusLabels: z.strictObject({ ordered: label, shipped: label, returned: label, canceled: label }),

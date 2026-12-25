@@ -13,9 +13,9 @@ export class BootstrapController {
   /** 画面に必要な項目だけを返す。ERPの設定と、ほかの役割の権限は返さない。 */
   @Get('bootstrap')
   async bootstrap(@Headers('x-demo-user') header?: string) {
-    const { displayName, menu, statusLabels, features, roles } = this.config;
+    const { displayName, primaryColor, menu, statusLabels, features, roles } = this.config;
     const user = await findDemoUser(this.prisma, header);
-    return { displayName, menu, statusLabels, features, permissions: user ? (roles[user.role] ?? []) : [] };
+    return { displayName, primaryColor, menu, statusLabels, features, permissions: user ? (roles[user.role] ?? []) : [] };
   }
 
   @Get('demo-users')

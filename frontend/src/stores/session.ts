@@ -7,6 +7,7 @@ export type MenuKey = 'products' | 'transactions' | 'imports' | 'mappings'
 
 interface Bootstrap {
   displayName: string
+  primaryColor: string
   menu: MenuKey[]
   statusLabels: Record<string, string>
   features: { showAmount: boolean }

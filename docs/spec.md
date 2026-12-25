@@ -126,6 +126,7 @@
 {
   "tenantId": "company-a",
   "displayName": "A社（架空）",
+  "primaryColor": "indigo",
   "erp": { "provider": "json-api" },
   "menu": ["products", "transactions", "imports", "mappings"],
   "statusLabels": { "ordered": "受注", "shipped": "出荷済み", "returned": "返却済み", "canceled": "取消" },
@@ -156,6 +157,7 @@
 
 | 項目 | company-a | company-b |
 | --- | --- | --- |
+| 基本の色 | 藍色（`indigo`） | 橙色（`orange`） |
 | メニューの順 | 商品、取引、取り込み、対応表 | 取引、商品、取り込み、対応表 |
 | CSVのアップロード | 表示しない | 表示する |
 | 状態の表示名 | 受注、出荷済み、返却済み、取消 | 受付、貸出中、返却完了、キャンセル |

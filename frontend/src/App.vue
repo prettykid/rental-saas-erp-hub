@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { ja } from '@nuxt/ui/locale'
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSession, type MenuKey } from './stores/session'
 
 const route = useRoute()
 const session = useSession()
+
+// ボタンや選択中のメニューの色を、会社の設定に合わせる
+const appConfig = useAppConfig()
+watchEffect(() => {
+  if (session.config) appConfig.ui.colors.primary = session.config.primaryColor
+})
 
 const MENU: Record<MenuKey, { label: string; icon: string }> = {
   products: { label: '商品', icon: 'i-lucide-folder' },

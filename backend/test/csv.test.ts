@@ -114,6 +114,7 @@ test('役割の権限は、会社の設定に従う', async () => {
   assert.deepEqual(staff.permissions, ['data:read', 'import:upload']);
   assert.deepEqual(staff.menu, ['transactions', 'products', 'imports', 'mappings']);
   assert.equal(staff.features.showAmount, false);
+  assert.equal(staff.primaryColor, 'orange');
   assert.equal(staff.statusLabels.shipped, '貸出中');
   assert.ok((await bootstrap('manager')).permissions.includes('mapping:edit'));
 });

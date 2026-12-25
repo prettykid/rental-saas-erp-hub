@@ -47,7 +47,7 @@ test('権限のない操作は 403 になる', async () => {
 test('bootstrap は、自分の権限と画面の設定だけを返す', async () => {
   const body = (await (await call('GET', 'bootstrap', viewer)).json()) as Record<string, unknown>;
   assert.deepEqual(body.permissions, ['data:read']);
-  assert.deepEqual(Object.keys(body).sort(), ['displayName', 'features', 'menu', 'permissions', 'statusLabels']);
+  assert.deepEqual(Object.keys(body).sort(), ['displayName', 'features', 'menu', 'permissions', 'primaryColor', 'statusLabels']);
 });
 
 test('テナントの値は、オブジェクトは項目ごと、配列は全体を上書きする', () => {
@@ -63,6 +63,7 @@ test('不正な設定では起動できない', () => {
     { menu: ['settings'] },
     { featurs: { showAmount: false } },
     { statusLabels: { lost: '紛失' } },
+    { primaryColor: 'green' },
     { roles: { admin: ['data:delete'] } },
   ]) {
     assert.throws(() => parseTenantConfig(defaults(), { ...tenant(), ...override }), /テナント設定が正しくありません/);
