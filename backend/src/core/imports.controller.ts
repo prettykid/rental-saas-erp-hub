@@ -1,15 +1,16 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Query } from '@nestjs/common';
+import { Require } from '../auth/permission.guard.js';
 import { PrismaService } from '../prisma.service.js';
 import { badRequest } from './http-error.js';
 
 const STATUSES = ['received', 'applied', 'skipped', 'failed'];
 
-// 権限の検査は T3 で追加する
 @Controller('api/imports')
 export class ImportsController {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   @Get()
+  @Require('data:read')
   async list(@Query('status') status?: unknown) {
     if (status !== undefined && !(typeof status === 'string' && STATUSES.includes(status))) {
       throw badRequest(`status は ${STATUSES.join('、')} のいずれかです`);
@@ -31,6 +32,7 @@ export class ImportsController {
 
   @Post('reprocess')
   @HttpCode(202)
+  @Require('record:reprocess')
   async reprocess(@Body() body: { ids?: unknown } | undefined) {
     const ids = body?.ids;
     const valid = (id: unknown) => Number.isInteger(id) && (id as number) > 0 && (id as number) <= 2_147_483_647;

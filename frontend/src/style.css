@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+@theme {
+  --font-sans: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+}
+
+@layer components {
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table th {
+    @apply border-b border-default px-4 py-3 text-left font-medium whitespace-nowrap text-muted;
+  }
+  .data-table td {
+    @apply border-b border-default px-4 py-3 align-middle;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .card {
+    @apply overflow-x-auto rounded-lg border border-default bg-default;
+  }
+  .link {
+    @apply font-semibold text-primary hover:underline;
+  }
+}

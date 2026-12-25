@@ -1,4 +1,9 @@
 {
   "tenantId": "company-a",
-  "erp": { "provider": "json-api" }
+  "displayName": "A社（架空）",
+  "erp": { "provider": "json-api" },
+  "roles": {
+    "viewer": ["data:read"],
+    "operator": ["data:read", "record:reprocess", "mapping:edit"]
+  }
 }

@@ -1,9 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ERP_ADAPTER, type ErpAdapter } from '../../core/erp-adapter.js';
-import { loadTenantConfig, type TenantConfig } from '../../tenants/config.js';
+import { TENANT_CONFIG, type TenantConfig } from '../../tenants/config.js';
 import { JsonApiAdapter } from './json-api.adapter.js';
-
-export const TENANT_CONFIG = Symbol('TENANT_CONFIG');
 
 // 使える方式はここに追加する
 const ADAPTERS: Record<string, () => ErpAdapter> = {
@@ -13,7 +11,6 @@ const ADAPTERS: Record<string, () => ErpAdapter> = {
 @Global()
 @Module({
   providers: [
-    { provide: TENANT_CONFIG, useFactory: () => loadTenantConfig() },
     {
       provide: ERP_ADAPTER,
       inject: [TENANT_CONFIG],
@@ -24,6 +21,6 @@ const ADAPTERS: Record<string, () => ErpAdapter> = {
       },
     },
   ],
-  exports: [TENANT_CONFIG, ERP_ADAPTER],
+  exports: [ERP_ADAPTER],
 })
 export class ErpModule {}

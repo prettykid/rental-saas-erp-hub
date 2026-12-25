@@ -17,13 +17,16 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql://erp:erp_local@db-a:5432/erp
+      TENANT_DEFAULTS: /config/default.json
       TENANT_CONFIG: /config/tenant.json
       SEED_MAPPINGS: /config/mappings.json
+      SEED_USERS: /config/users.json
       ERP_API_KEY: local-demo-key
     volumes:
       - ./tenants/company-a.json:/config/tenant.json:ro
       - ./samples/company-a/mappings.json:/config/mappings.json:ro
-    ports: ["127.0.0.1:3100:3000"]
+      - ./samples/company-a/users.json:/config/users.json:ro
+      - ./tenants/default.json:/config/default.json:ro
     depends_on:
       db-a: { condition: service_healthy }
     healthcheck:
@@ -31,12 +34,21 @@ services:
       interval: 3s
       retries: 30
 
+  web-a:
+    build: ./frontend
+    environment:
+      API_UPSTREAM: api-a:3000
+    ports: ["127.0.0.1:3100:80"]
+    depends_on:
+      api-a: { condition: service_healthy }
+
   test:
     build: ./backend
     profiles: ["test"]
     command: npm test
     environment:
       DATABASE_URL: postgresql://erp:erp_local@db-a:5432/erp_test
+      TENANT_DEFAULTS: /config/default.json
       TENANT_CONFIG: /config/tenant.json
       SAMPLES_DIR: /samples
       ERP_API_KEY: test-key
@@ -44,6 +56,7 @@ services:
     volumes:
       - ./tenants/company-a.json:/config/tenant.json:ro
       - ./samples:/samples:ro
+      - ./tenants/default.json:/config/default.json:ro
     depends_on:
       db-a: { condition: service_healthy }
 

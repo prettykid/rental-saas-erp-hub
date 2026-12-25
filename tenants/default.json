@@ -1,0 +1,5 @@
+{
+  "menu": ["products", "transactions", "imports", "mappings"],
+  "statusLabels": { "ordered": "受注", "shipped": "出荷済み", "returned": "返却済み", "canceled": "取消" },
+  "features": { "showAmount": true }
+}

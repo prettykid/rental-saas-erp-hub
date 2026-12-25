@@ -93,3 +93,11 @@ model CodeMapping {
   @@unique([kind, sourceCode])
   @@map("code_mappings")
 }
+
+model User {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  role String
+
+  @@map("users")
+}

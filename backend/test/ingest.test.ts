@@ -34,7 +34,11 @@ beforeEach(async () => {
   await prisma.inboundBatch.deleteMany();
   await prisma.codeMapping.deleteMany();
   await prisma.codeMapping.createMany({ data: load('mappings') });
+  await prisma.user.deleteMany();
+  await prisma.user.createMany({ data: load('users') });
 });
+
+const userId = async (role: string) => String((await prisma.user.findFirstOrThrow({ where: { role } })).id);
 
 async function send(path: string, body: unknown, key = process.env.ERP_API_KEY!) {
   const response = await fetch(`${url}/api/ingest/${path}`, {
@@ -105,10 +109,10 @@ test('APIキーが違う場合は受け付けない', async () => {
   assert.equal(await prisma.inboundBatch.count(), 0);
 });
 
-async function api(method: string, path: string, body?: unknown) {
+async function api(method: string, path: string, body?: unknown, user?: string) {
   const response = await fetch(`${url}/api/${path}`, {
     method,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-demo-user': user ?? (await userId('operator')) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: response.status, body: (await response.json()) as any };

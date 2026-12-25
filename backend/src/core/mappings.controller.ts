@@ -1,20 +1,22 @@
 import { Body, ConflictException, Controller, Get, Inject, Post } from '@nestjs/common';
+import { Require } from '../auth/permission.guard.js';
 import { PrismaService } from '../prisma.service.js';
 import { badRequest } from './http-error.js';
 import { STANDARD_CODES, type MappingKind } from './model.js';
 
-// 権限の検査は T3 で追加する
 @Controller('api/mappings')
 export class MappingsController {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   @Get()
+  @Require('data:read')
   async list() {
     const mappings = await this.prisma.codeMapping.findMany({ orderBy: [{ kind: 'asc' }, { sourceCode: 'asc' }] });
     return { mappings, standardCodes: STANDARD_CODES };
   }
 
   @Post()
+  @Require('mapping:edit')
   async create(@Body() body: Record<string, unknown> | undefined) {
     const { kind, sourceCode, standardCode } = body ?? {};
     if (typeof kind !== 'string' || !Object.hasOwn(STANDARD_CODES, kind)) {

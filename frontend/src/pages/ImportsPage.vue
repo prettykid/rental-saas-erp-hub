@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { query, request } from '../api'
+import PageShell from '../components/PageShell.vue'
+import { dateTime, RECORD_STATUS, TYPE_LABELS } from '../labels'
+import { useSession } from '../stores/session'
+import { useLoad } from '../useLoad'
+
+type Status = keyof typeof RECORD_STATUS
+interface InboundRecord {
+  id: number
+  type: string
+  externalId: string
+  sourceUpdatedAt: string
+  status: Status
+  errorCode: string | null
+  errorDetail: string | null
+  raw: unknown
+}
+
+const session = useSession()
+const status = ref<Status>()
+const selected = ref<number[]>([])
+const opened = ref<number>()
+const busy = ref(false)
+const { data, error, reload } = useLoad(() =>
+  request<{ counts: Record<Status, number>; records: InboundRecord[] }>(`imports${query({ status: status.value })}`),
+)
+
+const failedIds = computed(() => data.value?.records.filter((r) => r.status === 'failed').map((r) => r.id) ?? [])
+const canReprocess = computed(() => session.can('record:reprocess'))
+const allSelected = computed({
+  get: () => failedIds.value.length > 0 && selected.value.length === failedIds.value.length,
+  set: (value: boolean) => (selected.value = value ? [...failedIds.value] : []),
+})
+
+function show(next?: Status) {
+  status.value = next
+  selected.value = []
+  return reload()
+}
+
+async function reprocess() {
+  busy.value = true
+  try {
+    await request('imports/reprocess', { method: 'POST', body: { ids: selected.value } })
+    // ワーカーは1秒ごとに処理するため、少し待ってから読み直す
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    selected.value = []
+    await reload()
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <PageShell title="取り込み" :error="error">
+    <template #actions>
+      <UButton v-if="canReprocess" :disabled="!selected.length" :loading="busy" icon="i-lucide-rotate-ccw" :label="`再処理（${selected.length}件）`" @click="reprocess" />
+      <UButton variant="outline" color="neutral" icon="i-lucide-refresh-cw" label="更新" @click="reload" />
+    </template>
+    <div class="flex flex-wrap gap-2">
+      <UButton :variant="status ? 'outline' : 'solid'" color="neutral" label="すべて" @click="show()" />
+      <UButton
+        v-for="(meta, key) in RECORD_STATUS"
+        :key="key"
+        :variant="status === key ? 'solid' : 'outline'"
+        color="neutral"
+        :label="`${meta.label} ${data?.counts[key] ?? 0}件`"
+        @click="show(key)"
+      />
+    </div>
+    <div class="card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th v-if="canReprocess"><UCheckbox v-model="allSelected" :disabled="!failedIds.length" aria-label="失敗をすべて選択" /></th>
+            <th>種類</th>
+            <th>コード</th>
+            <th>ERPの更新日時</th>
+            <th>結果</th>
+            <th>理由</th>
+            <th>原本</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template v-for="r in data?.records" :key="r.id">
+            <tr>
+              <td v-if="canReprocess">
+                <input v-if="r.status === 'failed'" v-model="selected" type="checkbox" :value="r.id" :aria-label="`${r.externalId} を選択`" />
+              </td>
+              <td>{{ TYPE_LABELS[r.type] }}</td>
+              <td>{{ r.externalId }}</td>
+              <td>{{ dateTime(r.sourceUpdatedAt) }}</td>
+              <td><UBadge :color="RECORD_STATUS[r.status].color" variant="subtle">{{ RECORD_STATUS[r.status].label }}</UBadge></td>
+              <td>
+                {{ r.errorDetail }}
+                <RouterLink v-if="r.errorCode === 'UNKNOWN_CODE' && session.can('mapping:edit')" to="/mappings" class="link ml-2">対応を追加</RouterLink>
+              </td>
+              <!-- 原本には金額が含まれるため、金額を表示しない会社では出さない -->
+              <td>
+                <UButton v-if="session.showAmount" size="xs" variant="ghost" :label="opened === r.id ? '閉じる' : '表示'" @click="opened = opened === r.id ? undefined : r.id" />
+              </td>
+            </tr>
+            <tr v-if="opened === r.id">
+              <td :colspan="canReprocess ? 7 : 6"><pre class="overflow-x-auto text-xs">{{ JSON.stringify(r.raw, null, 2) }}</pre></td>
+            </tr>
+          </template>
+          <tr v-if="data && !data.records.length">
+            <td :colspan="canReprocess ? 7 : 6" class="text-muted">該当する受信データはありません</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </PageShell>
+</template>
