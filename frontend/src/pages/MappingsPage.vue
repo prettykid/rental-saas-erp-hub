@@ -47,6 +47,7 @@ async function add() {
       <UFormField label="対応する値"><USelect v-model="form.standardCode" :items="standards" placeholder="選んでください" class="w-44" /></UFormField>
       <UButton type="submit" icon="i-lucide-plus" label="追加" :loading="busy" :disabled="!form.sourceCode.trim() || !form.standardCode" />
     </form>
+    <p v-else class="text-sm text-muted">この利用者には、対応を追加する権限がありません。</p>
     <div class="card">
       <table class="data-table">
         <thead><tr><th>種類</th><th>ERPのコード</th><th>対応する値</th></tr></thead>

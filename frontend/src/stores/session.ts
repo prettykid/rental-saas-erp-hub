@@ -12,6 +12,8 @@ interface Bootstrap {
   statusLabels: Record<string, string>
   features: { showAmount: boolean }
   permissions: string[]
+  demoMode: boolean
+  demoImport: 'csv' | 'curl' | null
 }
 
 export const useSession = defineStore('session', () => {

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { query, request } from '../api'
+import CurlExamples from '../components/CurlExamples.vue'
 import PageShell from '../components/PageShell.vue'
+import SampleUpload from '../components/SampleUpload.vue'
 import { dateTime, RECORD_STATUS, TYPE_LABELS } from '../labels'
 import { useSession } from '../stores/session'
 import { useLoad } from '../useLoad'
@@ -9,6 +11,7 @@ import { useLoad } from '../useLoad'
 type Status = keyof typeof RECORD_STATUS
 interface InboundRecord {
   id: number
+  batchId: number
   type: string
   externalId: string
   sourceUpdatedAt: string
@@ -29,6 +32,13 @@ const { data, error, reload } = useLoad(() =>
 
 const failedIds = computed(() => data.value?.records.filter((r) => r.status === 'failed').map((r) => r.id) ?? [])
 const canReprocess = computed(() => session.can('record:reprocess'))
+/** 再処理できない理由や、次にする操作。ボタンが押せない理由が分かるようにする。 */
+const hint = computed(() => {
+  if (!data.value) return ''
+  if (!canReprocess.value) return 'この利用者には、再処理の権限がありません。'
+  if (!data.value.counts.failed) return '失敗した件がないため、再処理するものはありません。'
+  return selected.value.length ? '' : '再処理する場合は、失敗した件を選んでください。'
+})
 const allSelected = computed({
   get: () => failedIds.value.length > 0 && selected.value.length === failedIds.value.length,
   set: (value: boolean) => (selected.value = value ? [...failedIds.value] : []),
@@ -46,25 +56,35 @@ const fileInput = ref<HTMLInputElement>()
 const uploading = ref(false)
 const message = ref('')
 
-async function upload() {
-  if (!file.value) return
+async function send(type: 'product' | 'transaction', target: File) {
   uploading.value = true
   message.value = ''
   const form = new FormData()
-  form.append('type', uploadType.value)
-  form.append('file', file.value)
+  form.append('type', type)
+  form.append('file', target)
   try {
-    const { accepted } = await request<{ accepted: number }>('imports/csv', { method: 'POST', body: form })
+    const { batchId, accepted } = await request<{ batchId: number; accepted: number }>('imports/csv', { method: 'POST', body: form })
     await new Promise((resolve) => setTimeout(resolve, 1500))
     await show()
-    message.value = `${accepted}件を受け付けました。結果は下の一覧で確認できます。`
-    file.value = undefined
-    if (fileInput.value) fileInput.value.value = ''
+    // 受け付けた件数だけでは何が起きたか分からないため、今回のファイルの結果を数える
+    const mine = data.value?.records.filter((r) => r.batchId === batchId) ?? []
+    const results = Object.entries(RECORD_STATUS)
+      .map(([key, meta]) => ({ label: meta.label, count: mine.filter((r) => r.status === key).length }))
+      .filter((r) => r.count)
+    message.value = `${target.name}: ${accepted}件を受け付けました（${results.map((r) => `${r.label} ${r.count}件`).join('、')}）`
   } catch (e) {
     error.value = (e as Error).message
   } finally {
     uploading.value = false
   }
+}
+
+async function upload() {
+  // ファイルを選ぶ前に押した場合は、選ぶ画面を開く
+  if (!file.value) return fileInput.value?.click()
+  await send(uploadType.value, file.value)
+  file.value = undefined
+  if (fileInput.value) fileInput.value.value = ''
 }
 
 async function reprocess() {
@@ -94,11 +114,17 @@ async function reprocess() {
         <USelect v-model="uploadType" :items="Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))" class="w-32" />
       </UFormField>
       <UFormField label="CSVファイル（Shift_JIS）">
-        <input ref="fileInput" type="file" accept=".csv,text/csv" class="text-sm" @change="file = ($event.target as HTMLInputElement).files?.[0]" />
+        <div class="flex items-center gap-3">
+          <UButton variant="outline" color="neutral" icon="i-lucide-folder-open" label="ファイルを選ぶ" :disabled="uploading" @click="fileInput?.click()" />
+          <span class="text-sm" :class="{ 'text-muted': !file }">{{ file?.name ?? '選択されていません' }}</span>
+        </div>
+        <input ref="fileInput" type="file" accept=".csv,text/csv" class="hidden" aria-label="CSVファイル" @change="file = ($event.target as HTMLInputElement).files?.[0]" />
       </UFormField>
-      <UButton type="submit" icon="i-lucide-upload" label="取り込む" :loading="uploading" :disabled="!file" />
+      <UButton type="submit" icon="i-lucide-upload" label="取り込む" :loading="uploading" />
       <p v-if="message" role="status" class="w-full text-sm text-success">{{ message }}</p>
     </form>
+    <SampleUpload v-if="session.config?.demoImport === 'csv' && session.can('import:upload')" :busy="uploading" @upload="send" />
+    <CurlExamples v-if="session.config?.demoImport === 'curl'" />
     <div class="flex flex-wrap gap-2">
       <UButton :variant="status ? 'outline' : 'solid'" color="neutral" label="すべて" @click="show()" />
       <UButton
@@ -110,6 +136,7 @@ async function reprocess() {
         @click="show(key)"
       />
     </div>
+    <p v-if="hint" class="text-sm text-muted">{{ hint }}</p>
     <div class="card">
       <table class="data-table">
         <thead>

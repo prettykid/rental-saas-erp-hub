@@ -31,6 +31,8 @@
 
 **作るもの:** データの受信、原本の保管、変換と検証、コードの対応表、エラーの確認と再処理、商品と取引の検索、テナント設定による画面と権限の切り替え。
 
+**デモ用の初期化:** `初期データに戻す` で、受信データ、商品、取引、追加した対応を消し、サンプルを通常の受信と同じ流れで登録し直します。利用者は残します。`取り込み` の画面には、デモモードのときだけ試し方を表示します（CSVの会社はサンプルファイルの取り込みとダウンロード、APIの会社はcurlのコマンド）。サンプルには、そのまま再処理できる失敗（商品より先に届いた取引）と、対応表の追加が必要な失敗を1件ずつ含めます。`DEMO_MODE=true` の配置だけで使え、`demo:reset` の権限が必要です。初回の起動でも同じ状態にします。
+
 **作らないもの:** ERPへの送信、商品と取引の編集、レンタルの申請と承認、在庫管理、ログイン、設定の管理画面、クラウドへのデプロイ、AI機能。
 
 ## 3. 取り込みの流れ
@@ -133,7 +135,7 @@
   "features": { "showAmount": true },
   "roles": {
     "viewer": ["data:read"],
-    "operator": ["data:read", "import:upload", "record:reprocess", "mapping:edit"]
+    "operator": ["data:read", "import:upload", "record:reprocess", "mapping:edit", "demo:reset"]
   }
 }
 ```
@@ -162,9 +164,9 @@
 | CSVのアップロード | 表示しない | 表示する |
 | 状態の表示名 | 受注、出荷済み、返却済み、取消 | 受付、貸出中、返却完了、キャンセル |
 | 金額の表示 | する | しない |
-| 役割 | viewer、operator | staff、manager |
-| 再処理と対応の追加 | operator | manager |
-| CSVのアップロードができる役割 | なし | staff、manager |
+| 役割 | viewer、operator | cs（CS担当）、admin（管理者） |
+| 再処理と対応の追加 | operator | admin |
+| CSVのアップロードができる役割 | なし | cs、admin |
 
 権限のないボタンとメニューは表示しません。
 
@@ -211,6 +213,7 @@ frontend/src/       画面
 | `POST /api/imports/reprocess` | 指定した失敗を再処理 | `record:reprocess` |
 | `GET /api/products`, `GET /api/transactions`, `GET /api/transactions/:id` | 検索と詳細 | `data:read` |
 | `GET /api/mappings` | 対応表 | `data:read` |
+| `POST /api/demo/reset` | 初期データに戻す（`DEMO_MODE=true` のみ） | `demo:reset` |
 | `POST /api/mappings` | 対応の追加 | `mapping:edit` |
 | `GET /api/bootstrap`, `GET /api/demo-users`, `GET /api/health` | 画面の設定、利用者、稼働確認 | なし |
 

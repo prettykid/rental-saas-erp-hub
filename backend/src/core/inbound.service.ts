@@ -53,7 +53,20 @@ export class InboundService {
   }
 
   /** 未処理の受信データを1件ずつ処理する。取引が参照できるよう商品を先に、同じ種類は届いた順にする。 */
-  async processPending(): Promise<number> {
+  processPending(): Promise<number> {
+    return this.exclusive(() => this.drain());
+  }
+
+  private queue: Promise<unknown> = Promise.resolve();
+
+  /** 反映と初期化が重ならないよう、1つずつ順に実行する。 */
+  exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task, task);
+    this.queue = result.catch(() => {});
+    return result;
+  }
+
+  private async drain(): Promise<number> {
     let count = 0;
     for (;;) {
       const next = await this.prisma.inboundRecord.findFirst({

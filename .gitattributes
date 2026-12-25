@@ -1,2 +1,3 @@
 # Shift_JIS と CRLF のサンプルを、Git に変換させない
 samples/company-b/*.csv -text
+frontend/public/samples/*.csv -text

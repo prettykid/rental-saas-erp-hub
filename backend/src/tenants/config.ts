@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const TENANT_CONFIG = Symbol('TENANT_CONFIG');
 
-export const PERMISSIONS = ['data:read', 'import:upload', 'record:reprocess', 'mapping:edit'] as const;
+export const PERMISSIONS = ['data:read', 'import:upload', 'record:reprocess', 'mapping:edit', 'demo:reset'] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const label = z.string().min(1).max(50);

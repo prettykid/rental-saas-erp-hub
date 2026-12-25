@@ -41,7 +41,7 @@ beforeEach(async () => {
   await prisma.user.createMany({ data: json('users') });
 });
 
-async function upload(type: string, bytes: Uint8Array, role = 'staff') {
+async function upload(type: string, bytes: Uint8Array, role = 'cs') {
   const user = await prisma.user.findFirstOrThrow({ where: { role } });
   const form = new FormData();
   form.append('type', type);
@@ -68,6 +68,18 @@ test('Shift_JIS のCSVから、商品と取引が反映される', async () => {
   assert.equal(order.status, 'ordered');
   assert.equal(order.lines.length, 2);
   assert.equal((await prisma.inboundBatch.findFirstOrThrow()).fileName, '取引データ.csv');
+});
+
+test('表計算ソフトで保存し直した日時の書き方も読める', async () => {
+  await upload('product', csv('products'));
+  const text = csv('transactions').toString('latin1').replaceAll('2026/12/05 11:00:00', '2026/12/5 9:05').replaceAll('2026/12/02', '2026/12/2');
+  assert.equal((await upload('transaction', Buffer.from(text, 'latin1'))).status, 202);
+  await inbound.processPending();
+
+  const first = await prisma.transaction.findUniqueOrThrow({ where: { externalId: 'B-J0001' } });
+  assert.equal(first.sourceUpdatedAt.toISOString(), '2026-12-05T00:05:00.000Z');
+  const second = await prisma.transaction.findUniqueOrThrow({ where: { externalId: 'B-J0002' } });
+  assert.equal(second.startDate.toISOString(), '2026-12-02T00:00:00.000Z');
 });
 
 test('同じファイルをもう一度取り込んでも、件数は増えない', async () => {
@@ -110,11 +122,43 @@ test('役割の権限は、会社の設定に従う', async () => {
     const user = await prisma.user.findFirstOrThrow({ where: { role } });
     return (await (await fetch(`${url}/api/bootstrap`, { headers: { 'x-demo-user': String(user.id) } })).json()) as any;
   };
-  const staff = await bootstrap('staff');
-  assert.deepEqual(staff.permissions, ['data:read', 'import:upload']);
-  assert.deepEqual(staff.menu, ['transactions', 'products', 'imports', 'mappings']);
-  assert.equal(staff.features.showAmount, false);
-  assert.equal(staff.primaryColor, 'orange');
-  assert.equal(staff.statusLabels.shipped, '貸出中');
-  assert.ok((await bootstrap('manager')).permissions.includes('mapping:edit'));
+  const cs = await bootstrap('cs');
+  assert.deepEqual(cs.permissions, ['data:read', 'import:upload', 'demo:reset']);
+  assert.deepEqual(cs.menu, ['transactions', 'products', 'imports', 'mappings']);
+  assert.equal(cs.features.showAmount, false);
+  assert.equal(cs.primaryColor, 'orange');
+  assert.equal(cs.statusLabels.shipped, '貸出中');
+  assert.ok((await bootstrap('admin')).permissions.includes('mapping:edit'));
 });
+
+test('初期化すると、CSVのサンプルが入った状態になる', async () => {
+  await withDemoMode('company-b', async () => {
+    await upload('product', replace('products', 'DG', 'ZZ'));
+    await inbound.processPending();
+    await reset('cs');
+
+    assert.equal(await prisma.product.count(), 4);
+    assert.equal(await prisma.transaction.count(), 2);
+    assert.equal(await prisma.inboundRecord.count({ where: { status: 'applied' } }), 6);
+    assert.equal(await prisma.inboundRecord.count({ where: { status: 'failed' } }), 2);
+  });
+});
+
+async function reset(role: string) {
+  const user = await prisma.user.findFirstOrThrow({ where: { role } });
+  const response = await fetch(`${url}/api/demo/reset`, { method: 'POST', headers: { 'x-demo-user': String(user.id) } });
+  assert.equal(response.status, 204);
+}
+
+async function withDemoMode(company: string, run: () => Promise<void>) {
+  Object.assign(process.env, {
+    DEMO_MODE: 'true',
+    SEED_SAMPLES: `${process.env.SAMPLES_DIR}/${company}`,
+    SEED_MAPPINGS: `${process.env.SAMPLES_DIR}/${company}/mappings.json`,
+  });
+  try {
+    await run();
+  } finally {
+    delete process.env.DEMO_MODE;
+  }
+}

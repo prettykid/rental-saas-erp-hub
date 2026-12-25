@@ -5,6 +5,8 @@ import { MappingsController } from './core/mappings.controller.js';
 import { ProductsController } from './core/products.controller.js';
 import { TransactionsController } from './core/transactions.controller.js';
 import { Worker } from './core/worker.js';
+import { DemoController } from './demo/demo.controller.js';
+import { DemoService } from './demo/demo.service.js';
 import { HealthController } from './health.controller.js';
 import { CsvController } from './integrations/erp/csv.controller.js';
 import { ErpModule } from './integrations/erp/erp.module.js';
@@ -28,7 +30,8 @@ class PrismaModule {}
     ProductsController,
     TransactionsController,
     BootstrapController,
+    DemoController,
   ],
-  providers: [InboundService, Worker],
+  providers: [InboundService, Worker, DemoService],
 })
 export class AppModule {}

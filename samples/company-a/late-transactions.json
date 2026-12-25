@@ -1,0 +1,9 @@
+{
+  "orders": [
+    {
+      "orderNo": "SO-1003", "customer": { "code": "K003", "name": "試験舗装株式会社" }, "statusCode": "10",
+      "rentalStart": "2026-12-21", "rentalEnd": "2026-12-23", "updatedAt": "2026-12-06T09:00:00+09:00",
+      "lines": [{ "lineNo": 1, "itemCode": "A-COMP-10", "qty": 1, "unitPrice": 4000 }]
+    }
+  ]
+}

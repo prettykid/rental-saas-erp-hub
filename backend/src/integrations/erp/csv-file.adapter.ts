@@ -42,18 +42,25 @@ function rows(type: RecordType, text: string): Row[] {
   return body.map((values) => Object.fromEntries(header.map((name, i) => [name, values[i]!])));
 }
 
+// 表計算ソフトで保存すると「2026/12/7」「9:00」のように、先頭の0と秒が省かれることがある
+const DATE = String.raw`(\d{4})\/(\d{1,2})\/(\d{1,2})`;
+const DATE_ONLY = new RegExp(`^${DATE}$`);
+const DATE_TIME = new RegExp(String.raw`^${DATE} (\d{1,2}):(\d{2})(?::(\d{2}))?$`);
+
+const isoDate = (match: RegExpExecArray) => `${match[1]}-${match[2]!.padStart(2, '0')}-${match[3]!.padStart(2, '0')}`;
+
 /** 「2026/12/07」を「2026-12-07」にする。実在する日付かどうかはコアが確かめる。 */
 function date(value: string, name: string): string {
-  const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(value);
+  const match = DATE_ONLY.exec(value);
   if (!match) throw new IngestError('INVALID_VALUE', `${name} は YYYY/MM/DD で指定してください`);
-  return `${match[1]}-${match[2]}-${match[3]}`;
+  return isoDate(match);
 }
 
 /** タイムゾーンのない日時は、JSTとして扱う。 */
 function updatedAt(value: string): Date {
-  const match = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(value);
-  const day = match && `${match[1]}-${match[2]}-${match[3]}`;
-  const result = match ? new Date(`${day}T${match[4]}+09:00`) : undefined;
+  const match = DATE_TIME.exec(value);
+  const day = match && isoDate(match);
+  const result = match ? new Date(`${day}T${match[4]!.padStart(2, '0')}:${match[5]}:${match[6] ?? '00'}+09:00`) : undefined;
   if (!day || !result || Number.isNaN(result.getTime()) || !new Date(`${day}T00:00:00Z`).toJSON()?.startsWith(day)) {
     throw format('更新日時は YYYY/MM/DD HH:MM:SS で指定してください');
   }

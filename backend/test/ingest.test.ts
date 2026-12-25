@@ -219,3 +219,41 @@ test('対応表は、不正な値と登録済みのコードを受け付けな�
   assert.equal((await api('POST', 'mappings', { ...valid, kind: 'toString' })).status, 400);
   assert.equal((await api('POST', 'imports/reprocess', { ids: ['1'] })).status, 400);
 });
+
+test('初期化すると、追加した対応と失敗が消えて、サンプルが入った状態になる', async () => {
+  Object.assign(process.env, {
+    DEMO_MODE: 'true',
+    SEED_SAMPLES: `${samples}/company-a`,
+    SEED_MAPPINGS: `${samples}/company-a/mappings.json`,
+  });
+  try {
+    await api('POST', 'mappings', { kind: 'category', sourceCode: 'C99', standardCode: 'power' });
+    const [product] = load('products').items;
+    await ingest('products', { items: [{ ...product, itemCode: 'X', categoryCode: 'ZZ' }] });
+
+    assert.equal((await api('POST', 'demo/reset', undefined, await userId('viewer'))).status, 403);
+    const response = await fetch(`${url}/api/demo/reset`, { method: 'POST', headers: { 'x-demo-user': await userId('operator') } });
+    assert.equal(response.status, 204);
+
+    assert.equal(await prisma.product.count(), 4);
+    assert.equal(await prisma.transaction.count(), 2);
+    assert.equal(await prisma.inboundRecord.count({ where: { status: 'applied' } }), 6);
+    assert.equal(await prisma.codeMapping.count(), load('mappings').length);
+
+    const failed = await prisma.inboundRecord.findMany({ where: { status: 'failed' }, orderBy: { externalId: 'asc' } });
+    assert.deepEqual(failed.map((r) => [r.externalId, r.errorCode]), [
+      ['A-NEW-01', 'UNKNOWN_CODE'],
+      ['SO-1003', 'PRODUCT_NOT_FOUND'],
+    ]);
+    // 参照する商品は届いているため、再処理だけで反映できる
+    await api('POST', 'imports/reprocess', { ids: [failed[1]!.id] });
+    await inbound.processPending();
+    assert.equal(await prisma.transaction.count(), 3);
+  } finally {
+    delete process.env.DEMO_MODE;
+  }
+});
+
+test('デモモードでない場合は、初期化できない', async () => {
+  assert.equal((await api('POST', 'demo/reset')).status, 404);
+});

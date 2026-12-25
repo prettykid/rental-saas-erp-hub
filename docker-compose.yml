@@ -22,12 +22,15 @@ services:
       TENANT_CONFIG: /config/tenant.json
       SEED_MAPPINGS: /config/mappings.json
       SEED_USERS: /config/users.json
+      SEED_SAMPLES: /config/samples
+      DEMO_MODE: "true"
       ERP_API_KEY: local-demo-key
     volumes:
       - ./tenants/default.json:/config/default.json:ro
       - ./tenants/company-a.json:/config/tenant.json:ro
       - ./samples/company-a/mappings.json:/config/mappings.json:ro
       - ./samples/company-a/users.json:/config/users.json:ro
+      - ./samples/company-a:/config/samples:ro
     depends_on:
       db-a: { condition: service_healthy }
     healthcheck:
@@ -66,11 +69,14 @@ services:
       TENANT_CONFIG: /config/tenant.json
       SEED_MAPPINGS: /config/mappings.json
       SEED_USERS: /config/users.json
+      SEED_SAMPLES: /config/samples
+      DEMO_MODE: "true"
     volumes:
       - ./tenants/default.json:/config/default.json:ro
       - ./tenants/company-b.json:/config/tenant.json:ro
       - ./samples/company-b/mappings.json:/config/mappings.json:ro
       - ./samples/company-b/users.json:/config/users.json:ro
+      - ./samples/company-b:/config/samples:ro
     depends_on:
       db-b: { condition: service_healthy }
     healthcheck:

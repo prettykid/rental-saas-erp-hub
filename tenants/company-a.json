@@ -4,6 +4,6 @@
   "erp": { "provider": "json-api" },
   "roles": {
     "viewer": ["data:read"],
-    "operator": ["data:read", "record:reprocess", "mapping:edit"]
+    "operator": ["data:read", "record:reprocess", "mapping:edit", "demo:reset"]
   }
 }

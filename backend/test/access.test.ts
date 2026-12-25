@@ -47,7 +47,7 @@ test('権限のない操作は 403 になる', async () => {
 test('bootstrap は、自分の権限と画面の設定だけを返す', async () => {
   const body = (await (await call('GET', 'bootstrap', viewer)).json()) as Record<string, unknown>;
   assert.deepEqual(body.permissions, ['data:read']);
-  assert.deepEqual(Object.keys(body).sort(), ['displayName', 'features', 'menu', 'permissions', 'primaryColor', 'statusLabels']);
+  assert.deepEqual(Object.keys(body).sort(), ['demoImport', 'demoMode', 'displayName', 'features', 'menu', 'permissions', 'primaryColor', 'statusLabels']);
 });
 
 test('テナントの値は、オブジェクトは項目ごと、配列は全体を上書きする', () => {

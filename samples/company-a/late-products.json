@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "itemCode": "A-COMP-10", "itemName": "コンプレッサー", "categoryCode": "C10", "unitCode": "EA", "dailyRate": 4000, "available": true, "updatedAt": "2026-12-06T09:05:00+09:00" },
+    { "itemCode": "A-NEW-01", "itemName": "投光器", "categoryCode": "C99", "unitCode": "EA", "dailyRate": 900, "available": true, "updatedAt": "2026-12-06T09:05:00+09:00" }
+  ]
+}

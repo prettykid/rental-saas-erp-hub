@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ja } from '@nuxt/ui/locale'
-import { computed, watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
+import { request } from './api'
 import { useSession, type MenuKey } from './stores/session'
 
 const route = useRoute()
@@ -22,6 +23,23 @@ const MENU: Record<MenuKey, { label: string; icon: string }> = {
 const items = computed(() =>
   session.menu.map((key) => ({ ...MENU[key], to: `/${key}`, active: route.meta.menu === key })),
 )
+const confirming = ref(false)
+const resetting = ref(false)
+const resetError = ref('')
+
+async function reset() {
+  resetting.value = true
+  resetError.value = ''
+  try {
+    await request('demo/reset', { method: 'POST' })
+    // 表示中の画面の内容は消えたデータを指すため、一覧から読み直す
+    window.location.assign(`/${session.menu[0]}`)
+  } catch (e) {
+    resetError.value = (e as Error).message
+    resetting.value = false
+  }
+}
+
 const userItems = computed(() => session.users.map((u) => ({ label: u.name, value: u.id })))
 </script>
 
@@ -41,14 +59,25 @@ const userItems = computed(() => session.users.map((u) => ({ label: u.name, valu
           <UNavigationMenu :collapsed="collapsed" :items="items" orientation="vertical" aria-label="メインメニュー" />
         </template>
         <template #footer="{ collapsed }">
-          <UFormField v-show="!collapsed" label="利用者（デモ用・認証ではありません）" class="w-full">
-            <USelect
-              :model-value="session.userId"
-              :items="userItems"
-              class="w-full"
-              @update:model-value="(id) => session.load(Number(id))"
+          <div v-show="!collapsed" class="flex w-full flex-col gap-3">
+            <UButton
+              v-if="session.config.demoMode && session.can('demo:reset')"
+              variant="outline"
+              color="neutral"
+              icon="i-lucide-rotate-ccw"
+              label="初期データに戻す"
+              block
+              @click="confirming = true"
             />
-          </UFormField>
+            <UFormField label="利用者（デモ用・認証ではありません）" class="w-full">
+              <USelect
+                :model-value="session.userId"
+                :items="userItems"
+                class="w-full"
+                @update:model-value="(id) => session.load(Number(id))"
+              />
+            </UFormField>
+          </div>
         </template>
       </UDashboardSidebar>
       <!-- 利用者を変えたら、画面を読み直す -->
@@ -62,5 +91,12 @@ const userItems = computed(() => session.users.map((u) => ({ label: u.name, valu
       </div>
       <p v-else class="text-muted">読み込み中…</p>
     </div>
+    <UModal v-model:open="confirming" title="初期データに戻す" description="取り込んだデータと、追加した対応を消して、サンプルの状態に戻します。">
+      <template #footer>
+        <p v-if="resetError" role="alert" class="mr-auto text-sm text-error">{{ resetError }}</p>
+        <UButton variant="ghost" color="neutral" label="やめる" :disabled="resetting" @click="confirming = false" />
+        <UButton color="error" label="初期化する" :loading="resetting" @click="reset" />
+      </template>
+    </UModal>
   </UApp>
 </template>

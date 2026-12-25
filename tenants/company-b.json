@@ -7,7 +7,7 @@
   "statusLabels": { "ordered": "受付", "shipped": "貸出中", "returned": "返却完了", "canceled": "キャンセル" },
   "features": { "showAmount": false },
   "roles": {
-    "staff": ["data:read", "import:upload"],
-    "manager": ["data:read", "import:upload", "record:reprocess", "mapping:edit"]
+    "cs": ["data:read", "import:upload", "demo:reset"],
+    "admin": ["data:read", "import:upload", "record:reprocess", "mapping:edit", "demo:reset"]
   }
 }
