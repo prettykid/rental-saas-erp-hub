@@ -1,0 +1,51 @@
+# ここのパスワードとAPIキーは、ローカルで試すための値
+services:
+  db-a:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: erp_local
+      POSTGRES_DB: erp
+    ports: ["127.0.0.1:15432:5432"]
+    volumes: ["db-a:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "erp", "-d", "erp"]
+      interval: 2s
+      retries: 30
+
+  api-a:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://erp:erp_local@db-a:5432/erp
+      TENANT_CONFIG: /config/tenant.json
+      SEED_MAPPINGS: /config/mappings.json
+      ERP_API_KEY: local-demo-key
+    volumes:
+      - ./tenants/company-a.json:/config/tenant.json:ro
+      - ./samples/company-a/mappings.json:/config/mappings.json:ro
+    ports: ["127.0.0.1:3100:3000"]
+    depends_on:
+      db-a: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      retries: 30
+
+  test:
+    build: ./backend
+    profiles: ["test"]
+    command: npm test
+    environment:
+      DATABASE_URL: postgresql://erp:erp_local@db-a:5432/erp_test
+      TENANT_CONFIG: /config/tenant.json
+      SAMPLES_DIR: /samples
+      ERP_API_KEY: test-key
+      WORKER_DISABLED: "true"
+    volumes:
+      - ./tenants/company-a.json:/config/tenant.json:ro
+      - ./samples:/samples:ro
+    depends_on:
+      db-a: { condition: service_healthy }
+
+volumes:
+  db-a:

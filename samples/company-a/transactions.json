@@ -1,0 +1,17 @@
+{
+  "orders": [
+    {
+      "orderNo": "SO-1001", "customer": { "code": "K001", "name": "架空建設株式会社" }, "statusCode": "10",
+      "rentalStart": "2026-12-07", "rentalEnd": "2026-12-11", "updatedAt": "2026-12-03T10:00:00+09:00",
+      "lines": [
+        { "lineNo": 1, "itemCode": "A-GEN-25", "qty": 2, "unitPrice": 8000 },
+        { "lineNo": 2, "itemCode": "A-LIFT-08", "qty": 1, "unitPrice": 11500 }
+      ]
+    },
+    {
+      "orderNo": "SO-1002", "customer": { "code": "K002", "name": "見本設備工業" }, "statusCode": "20",
+      "rentalStart": "2026-12-01", "rentalEnd": "2026-12-28", "updatedAt": "2026-12-01T08:45:00+09:00",
+      "lines": [{ "lineNo": 1, "itemCode": "A-LEVEL-01", "qty": 3, "unitPrice": 1500 }]
+    }
+  ]
+}

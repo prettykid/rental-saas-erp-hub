@@ -1,0 +1,95 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model InboundBatch {
+  id         Int             @id @default(autoincrement())
+  source     String
+  fileName   String?         @map("file_name")
+  rawBody    String          @map("raw_body")
+  receivedAt DateTime        @default(now()) @map("received_at") @db.Timestamptz
+  records    InboundRecord[]
+
+  @@map("inbound_batches")
+}
+
+model InboundRecord {
+  id              Int          @id @default(autoincrement())
+  batchId         Int          @map("batch_id")
+  batch           InboundBatch @relation(fields: [batchId], references: [id])
+  type            String
+  externalId      String       @map("external_id")
+  sourceUpdatedAt DateTime     @map("source_updated_at") @db.Timestamptz
+  raw             Json
+  contentHash     String?      @map("content_hash")
+  status          String       @default("received")
+  errorCode       String?      @map("error_code")
+  errorDetail     String?      @map("error_detail")
+  processedAt     DateTime?    @map("processed_at") @db.Timestamptz
+  resolvedAt      DateTime?    @map("resolved_at") @db.Timestamptz
+
+  @@index([status, id])
+  @@index([type, externalId])
+  @@map("inbound_records")
+}
+
+model Product {
+  id              Int               @id @default(autoincrement())
+  externalId      String            @unique @map("external_id")
+  name            String
+  category        String
+  unit            String
+  dailyRate       Int               @map("daily_rate")
+  active          Boolean
+  sourceUpdatedAt DateTime          @map("source_updated_at") @db.Timestamptz
+  recordId        Int               @map("record_id")
+  lines           TransactionLine[]
+
+  @@map("products")
+}
+
+model Transaction {
+  id              Int               @id @default(autoincrement())
+  externalId      String            @unique @map("external_id")
+  customerCode    String            @map("customer_code")
+  customerName    String            @map("customer_name")
+  status          String
+  startDate       DateTime          @map("start_date") @db.Date
+  endDate         DateTime          @map("end_date") @db.Date
+  sourceUpdatedAt DateTime          @map("source_updated_at") @db.Timestamptz
+  recordId        Int               @map("record_id")
+  lines           TransactionLine[]
+
+  @@map("transactions")
+}
+
+model TransactionLine {
+  id            Int         @id @default(autoincrement())
+  transactionId Int         @map("transaction_id")
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  lineNo        Int         @map("line_no")
+  productId     Int         @map("product_id")
+  product       Product     @relation(fields: [productId], references: [id])
+  quantity      Int
+  unitPrice     Int         @map("unit_price")
+
+  @@unique([transactionId, lineNo])
+  @@map("transaction_lines")
+}
+
+model CodeMapping {
+  id           Int    @id @default(autoincrement())
+  kind         String
+  sourceCode   String @map("source_code")
+  standardCode String @map("standard_code")
+
+  @@unique([kind, sourceCode])
+  @@map("code_mappings")
+}

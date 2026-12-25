@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "itemCode": "A-GEN-25", "itemName": "発電機 25kVA", "categoryCode": "C10", "unitCode": "EA", "dailyRate": 8000, "available": true, "updatedAt": "2026-12-01T09:00:00+09:00" },
+    { "itemCode": "A-LIFT-08", "itemName": "高所作業車 8m", "categoryCode": "C20", "unitCode": "EA", "dailyRate": 12000, "available": true, "updatedAt": "2026-12-01T09:00:00+09:00" },
+    { "itemCode": "A-LEVEL-01", "itemName": "レーザーレベル一式", "categoryCode": "C30", "unitCode": "ST", "dailyRate": 1500, "available": false, "updatedAt": "2026-12-02T15:30:00+09:00" }
+  ]
+}

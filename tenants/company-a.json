@@ -1,0 +1,4 @@
+{
+  "tenantId": "company-a",
+  "erp": { "provider": "json-api" }
+}

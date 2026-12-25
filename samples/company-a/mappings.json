@@ -1,0 +1,11 @@
+[
+  { "kind": "category", "sourceCode": "C10", "standardCode": "power" },
+  { "kind": "category", "sourceCode": "C20", "standardCode": "lifting" },
+  { "kind": "category", "sourceCode": "C30", "standardCode": "measurement" },
+  { "kind": "unit", "sourceCode": "EA", "standardCode": "piece" },
+  { "kind": "unit", "sourceCode": "ST", "standardCode": "set" },
+  { "kind": "status", "sourceCode": "10", "standardCode": "ordered" },
+  { "kind": "status", "sourceCode": "20", "standardCode": "shipped" },
+  { "kind": "status", "sourceCode": "30", "standardCode": "returned" },
+  { "kind": "status", "sourceCode": "90", "standardCode": "canceled" }
+]
